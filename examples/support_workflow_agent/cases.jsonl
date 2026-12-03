@@ -1,0 +1,2 @@
+{"id":"agent-001","question":"Look up account details.","context":["acct-123"],"expected_answer":"Account found.","assertions":[{"type":"tool_call","expected":"lookup_account"}]}
+{"id":"agent-002","question":"Look up account details without an account ID.","context":[],"assertions":[{"type":"tool_call","expected":"lookup_account"}]}

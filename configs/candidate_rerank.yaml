@@ -1,0 +1,2 @@
+corpus_dir: examples/tech_docs_rag/corpus
+rerank: true

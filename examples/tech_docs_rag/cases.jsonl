@@ -1,0 +1,3 @@
+{"id":"rag-001","question":"What HTTP method and endpoint are used for exports?","expected_answer":"POST /v1/exports","assertions":[{"type":"contains","expected":"POST /v1/exports"},{"type":"citations_required","expected":true}]}
+{"id":"rag-002","question":"How many export retries are allowed?","expected_answer":"3","assertions":[{"type":"contains","expected":"3"},{"type":"latency_ms","max_ms":50}]}
+{"id":"rag-003","question":"How should API keys be rotated?","expected_answer":"Create a replacement key, update deployments, then revoke the old key.","assertions":[{"type":"contains","expected":"replacement key"},{"type":"citations_required","expected":true}]}
