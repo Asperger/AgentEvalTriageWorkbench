@@ -95,7 +95,7 @@ def triage(run_id: str, db: str = "trace-store.sqlite") -> None:
 
 
 @app.command()
-def report(run_id: str, output: str = "playbooks/rag_failure_mitigations.md", db: str = "trace-store.sqlite") -> None:
+def report(run_id: str, output: str, db: str = "trace-store.sqlite") -> None:
     from .triage.playbook_gen import generate_playbook
     store = SQLiteStore(db)
     modes = []

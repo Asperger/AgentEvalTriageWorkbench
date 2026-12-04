@@ -32,9 +32,9 @@ The CLI persists traces and scores to `trace-store.sqlite` by default.
 ## Compare Releases
 
 ```powershell
-agenteval diff --baseline baseline --candidate candidate
-agenteval triage --run-id candidate
-agenteval report --run-id candidate --output playbooks/rag_failure_mitigations.md
+agenteval diff baseline candidate
+agenteval triage baseline
+agenteval report candidate --output playbooks/rag_failure_mitigations.md
 ```
 
 ## Test

@@ -8,3 +8,4 @@ wheels/
 
 # Temporary files
 .*/
+*.sqlite
