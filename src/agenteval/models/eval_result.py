@@ -43,3 +43,6 @@ class DiffReport(BaseModel):
     rows: list[DiffRow] = Field(default_factory=list)
     new_failures: list[str] = Field(default_factory=list)
     fixed_failures: list[str] = Field(default_factory=list)
+    baseline_config: dict[str, object] = Field(default_factory=dict)
+    candidate_config: dict[str, object] = Field(default_factory=dict)
+    config_changes: dict[str, dict[str, object]] = Field(default_factory=dict)

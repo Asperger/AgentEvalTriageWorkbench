@@ -1,2 +1,5 @@
 corpus_dir: examples/tech_docs_rag/corpus
 rerank: true
+top_k: 1
+chunk_chars: 67
+candidate_k: 8

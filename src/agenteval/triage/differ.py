@@ -2,7 +2,9 @@ from ..models.eval_result import DiffReport, DiffRow, Score
 
 
 def diff_runs(baseline_run: str, candidate_run: str,
-              baseline_scores: dict[str, Score], candidate_scores: dict[str, Score]) -> DiffReport:
+              baseline_scores: dict[str, Score], candidate_scores: dict[str, Score],
+              baseline_config: dict[str, object] | None = None,
+              candidate_config: dict[str, object] | None = None) -> DiffReport:
     rows: list[DiffRow] = []
     new_failures: list[str] = []
     fixed_failures: list[str] = []
@@ -24,5 +26,12 @@ def diff_runs(baseline_run: str, candidate_run: str,
                             candidate_latency_ms=candidate.latency_ms if candidate else 0,
                             baseline_cost_usd=base.cost_usd if base else 0,
                             candidate_cost_usd=candidate.cost_usd if candidate else 0))
+    baseline_config = baseline_config or {}
+    candidate_config = candidate_config or {}
+    changes = {key: {"baseline": baseline_config.get(key), "candidate": candidate_config.get(key)}
+               for key in sorted(set(baseline_config) | set(candidate_config))
+               if baseline_config.get(key) != candidate_config.get(key)}
     return DiffReport(baseline_run=baseline_run, candidate_run=candidate_run,
-                      rows=rows, new_failures=new_failures, fixed_failures=fixed_failures)
+                      rows=rows, new_failures=new_failures, fixed_failures=fixed_failures,
+                      baseline_config=baseline_config, candidate_config=candidate_config,
+                      config_changes=changes)

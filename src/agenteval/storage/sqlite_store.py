@@ -29,3 +29,8 @@ class SQLiteStore:
         from ..models.eval_result import Score
         rows = self.conn.execute("SELECT case_id, score_json FROM scores WHERE run_id=?", (run_id,)).fetchall()
         return {case_id: Score.model_validate_json(payload) for case_id, payload in rows}
+
+    def get_traces(self, run_id: str) -> dict[str, object]:
+        from ..models.trace import RunTrace
+        rows = self.conn.execute("SELECT case_id, trace_json FROM traces WHERE run_id=?", (run_id,)).fetchall()
+        return {case_id: RunTrace.model_validate_json(payload) for case_id, payload in rows}
