@@ -34,3 +34,11 @@ class SQLiteStore:
         from ..models.trace import RunTrace
         rows = self.conn.execute("SELECT case_id, trace_json FROM traces WHERE run_id=?", (run_id,)).fetchall()
         return {case_id: RunTrace.model_validate_json(payload) for case_id, payload in rows}
+
+    def get_all_traces(self) -> dict[str, list[object]]:
+        from ..models.trace import RunTrace
+        rows = self.conn.execute("SELECT run_id, trace_json FROM traces ORDER BY run_id, case_id").fetchall()
+        traces: dict[str, list[object]] = {}
+        for run_id, payload in rows:
+            traces.setdefault(run_id, []).append(RunTrace.model_validate_json(payload))
+        return traces

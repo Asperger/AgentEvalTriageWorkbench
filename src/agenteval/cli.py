@@ -7,6 +7,7 @@ from rich.console import Console
 from rich.table import Table
 
 from .evaluators.deterministic import DeterministicEvaluator
+from .metrics import percentile
 from .models.dataset import TestCase
 from .storage.sqlite_store import SQLiteStore
 from .targets.rag_pipeline import RagPipelineTarget
@@ -33,17 +34,22 @@ def run(cases: str = "examples/tech_docs_rag/cases.jsonl", config: str = "config
     rerank = bool(settings.get("rerank", False))
     top_k = int(settings.get("top_k", 3))
     chunk_chars = int(settings.get("chunk_chars", 800))
+    llm_latency_min_ms = float(settings.get("llm_latency_min_ms", 5.0))
+    llm_latency_max_ms = float(settings.get("llm_latency_max_ms", 30.0))
     target = RagPipelineTarget(
         corpus,
         rerank=rerank,
         top_k=top_k,
         chunk_chars=chunk_chars,
         candidate_k=int(settings.get("candidate_k", 8)),
+        llm_latency_min_ms=llm_latency_min_ms,
+        llm_latency_max_ms=llm_latency_max_ms,
     )
     evaluator = DeterministicEvaluator()
     store = SQLiteStore(db)
     current_run = run_id or uuid.uuid4().hex[:12]
     passed = 0
+    latencies: list[float] = []
 
     table = Table(title=f"Run {current_run}")
     table.add_column("Case")
@@ -54,12 +60,36 @@ def run(cases: str = "examples/tech_docs_rag/cases.jsonl", config: str = "config
         score = evaluator.evaluate(case, trace)
         score.failure_modes = classify(score, trace)
         passed += score.passed
+        latencies.append(trace.latency_ms)
         store.save_trace(current_run, target="rag_pipeline", trace=trace)
         store.save_score(current_run, score)
-        table.add_row(case.id, "PASS" if score.passed else "FAIL", str(trace.latency_ms))
+        table.add_row(case.id, "PASS" if score.passed else "FAIL", "%.2f" % trace.latency_ms)
 
     console.print(table)
     console.print(f"{passed}/{len(load_cases(cases))} passed")
+    if latencies:
+        console.print(f"P95 latency: {percentile(latencies):.2f} ms ({len(latencies)} cases)")
+
+
+@app.command()
+def latency(db: str = "trace-store.sqlite") -> None:
+    """Show per-run and overall P95 latency for all stored traces."""
+    store = SQLiteStore(db)
+    traces_by_run = store.get_all_traces()
+    table = Table(title="Latency by Run")
+    table.add_column("Run")
+    table.add_column("Cases", justify="right")
+    table.add_column("P95 ms", justify="right")
+    all_latencies: list[float] = []
+    for run_id, traces in traces_by_run.items():
+        latencies = [trace.latency_ms for trace in traces]
+        all_latencies.extend(latencies)
+        table.add_row(run_id, str(len(latencies)), f"{percentile(latencies):.2f}")
+    console.print(table)
+    if all_latencies:
+        console.print(f"Overall P95 latency: {percentile(all_latencies):.2f} ms ({len(all_latencies)} traces)")
+    else:
+        console.print("No stored traces.")
 
 
 @app.command()

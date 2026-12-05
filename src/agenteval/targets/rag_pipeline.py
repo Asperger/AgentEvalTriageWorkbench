@@ -1,5 +1,7 @@
 import math
+import random
 import re
+import time
 from pathlib import Path
 
 from ..models.dataset import TestCase
@@ -17,12 +19,16 @@ class RagPipelineTarget(BaseTarget):
         top_k: int = 3,
         chunk_chars: int = 800,
         candidate_k: int = 8,
+        llm_latency_min_ms: float = 5.0,
+        llm_latency_max_ms: float = 30.0,
     ):
         self.corpus_dir = Path(corpus_dir)
         self.rerank = rerank
         self.top_k = max(1, top_k)
         self.chunk_chars = max(1, chunk_chars)
         self.candidate_k = max(self.top_k, candidate_k)
+        self.llm_latency_min_ms = max(0.0, llm_latency_min_ms)
+        self.llm_latency_max_ms = max(self.llm_latency_min_ms, llm_latency_max_ms)
 
     @staticmethod
     def _terms(text: str) -> list[str]:
@@ -65,6 +71,8 @@ class RagPipelineTarget(BaseTarget):
         return dot / (left_norm * right_norm) if left_norm and right_norm else 0.0
 
     def run(self, case: TestCase, run_id: str) -> RunTrace:
+        run_started = time.perf_counter()
+        retrieval_started = time.perf_counter()
         chunks = self._chunk_corpus()
         question_vector = self._tf(case.question)
         ranked = []
@@ -96,6 +104,7 @@ class RagPipelineTarget(BaseTarget):
         else:
             retrieved = ranked[:self.top_k]
         retrieved_text = [str(item[2]["text"]) for item in retrieved]
+        retrieval_latency_ms = (time.perf_counter() - retrieval_started) * 1000
 
         retrieval_metadata = {
             "algorithm": "cosine_tfidf_baseline" if not self.rerank else "candidate_rerank",
@@ -110,12 +119,12 @@ class RagPipelineTarget(BaseTarget):
                 for item in retrieved
             ],
         }
-        span = Span(
+        retrieval = Span(
             stage="retrieval",
             name="lexical_cosine_retrieve",
             input=case.question,
             output=retrieved_text,
-            latency_ms=2.0,
+            latency_ms=retrieval_latency_ms,
             metadata=retrieval_metadata,
         )
 
@@ -126,24 +135,34 @@ class RagPipelineTarget(BaseTarget):
         else:
             answer = context[:500] if context else "I cannot find sufficient evidence."
 
+        simulated_delay_ms = random.uniform(self.llm_latency_min_ms, self.llm_latency_max_ms)
+        generation_started = time.perf_counter()
+        time.sleep(simulated_delay_ms / 1000)
+        generation_latency_ms = (time.perf_counter() - generation_started) * 1000
         generation = Span(
             stage="llm",
             name="deterministic_generate",
             input=context,
             output=answer,
-            latency_ms=8.0,
-            metadata={"provider": "deterministic", "rerank": self.rerank},
+            latency_ms=generation_latency_ms,
+            metadata={
+                "provider": "deterministic",
+                "rerank": self.rerank,
+                "simulated_delay_ms": round(simulated_delay_ms, 3),
+            },
         )
         citations = [
             f"{item[2]['source']}#chunk-{item[2]['chunk']}"
             for item in retrieved
         ]
-        return RunTrace(
+        trace = RunTrace(
             run_id=run_id,
             case_id=case.id,
             target="rag_pipeline",
             answer=answer,
-            spans=[span, generation],
+            spans=[retrieval, generation],
             citations=citations,
-            latency_ms=10.0,
+            latency_ms=0,
         )
+        trace.latency_ms = (time.perf_counter() - run_started) * 1000
+        return trace

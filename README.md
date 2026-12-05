@@ -37,6 +37,10 @@ agenteval triage baseline
 agenteval report candidate --output playbooks/rag_failure_mitigations.md
 ```
 
+## Latency Metrics
+
+Run latency is measured with a monotonic clock and saved per case in each trace and score. The mocked RAG generation stage sleeps for a random 5–30 ms; retrieval and tool stages record their measured elapsed time. Each `agenteval run` prints that run's nearest-rank P95 latency. Use `agenteval latency` to see P95 for every stored run and one overall P95 across all stored case traces. The mock delay can be adjusted in a run config with `llm_latency_min_ms` and `llm_latency_max_ms`.
+
 ## Test
 
 ```powershell
